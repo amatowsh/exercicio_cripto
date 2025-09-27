@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cotação de Criptomoedas - CoinGecko</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Cotação de Criptomoedas</h1>
+        <p>Consulte a cotação atual e calcule quanto você pode comprar com seu dinheiro!</p>
+
+        <div id="app">
+            <!-- Formulário de seleção de moeda -->
+            <div id="form-moeda" class="form-moeda">
+                <h2>Escolha a Criptomoeda</h2>
+                <form id="moedaForm">
+                    <div class="moeda-options">
+                        <label class="moeda-option">
+                            <input type="radio" name="moeda" value="bitcoin" required>
+                            <span class="moeda-card">
+                                <span class="moeda-icon">₿</span>
+                                <span class="moeda-nome">Bitcoin (BTC)</span>
+                            </span>
+                        </label>
+                        <label class="moeda-option">
+                            <input type="radio" name="moeda" value="ethereum" required>
+                            <span class="moeda-card">
+                                <span class="moeda-icon">Ξ</span>
+                                <span class="moeda-nome">Ethereum (ETH)</span>
+                            </span>
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Consultar Cotação</button>
+                </form>
+            </div>
+
+            <!-- Seção de resultados (inicialmente oculta) -->
+            <div id="resultado" class="hidden">
+                
+                <div id="cotacao-info" class="cotacao-info"></div>
+                <div id="form-valor" class="form-valor"></div>
+                <div id="resultado-calculo" class="resultado-calculo"></div>
+                <div id="nova-consulta-container" class="nova-consulta"></div>
+            </div>
+
+            <!-- Mensagens de erro -->
+            <div id="error-container" class="error hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const API_URL = 'api.php';
+            const moedaForm = document.getElementById('moedaForm');
+            const resultadoDiv = document.getElementById('resultado');
+            const formMoedaDiv = document.getElementById('form-moeda');
+            const cotacaoInfoDiv = document.getElementById('cotacao-info');
+            const formValorDiv = document.getElementById('form-valor');
+            const resultadoCalculoDiv = document.getElementById('resultado-calculo');
+            const novaConsultaContainer = document.getElementById('nova-consulta-container');
+            const errorContainer = document.getElementById('error-container');
+
+            let estado = {
+
+                moeda: null,
+                cotacao: null,
+                nome_moeda: null
+            };
+
+            // Função para mostrar erros
+            function showError(message) {
+
+                errorContainer.textContent = message;
+                errorContainer.classList.remove('hidden');
+            }
+
+            // Função para limpar erros
+            function clearError() {
+
+                errorContainer.textContent = '';
+                errorContainer.classList.add('hidden');
+            }
+
+            // Função para resetar a aplicação
+            function resetApp() {
+
+                estado = { moeda: null, cotacao: null, nome_moeda: null };
+                resultadoDiv.classList.add('hidden');
+                formMoedaDiv.classList.remove('hidden');
+                cotacaoInfoDiv.innerHTML = '';
+                formValorDiv.innerHTML = '';
+                resultadoCalculoDiv.innerHTML = '';
+                novaConsultaContainer.innerHTML = '';
+                moedaForm.reset();
+                clearError();
+            }
+
+            // Lidar com o envio do formulário de moeda
+            moedaForm.addEventListener('submit', async (e) => {
+
+                e.preventDefault();
+                clearError();
+                const formData = new FormData(moedaForm);
+                const moeda = formData.get('moeda');
+
+                if (!moeda) {
+
+                    showError('Por favor, selecione uma moeda.');
+                    return;
+                }
+
+                try {
+
+                    const response = await fetch(`${API_URL}?acao=cotacao&moeda=${moeda}`);
+                    const data = await response.json();
+
+                    if (response.ok) {
+
+                        estado.moeda = data.moeda;
+                        estado.cotacao = data.cotacao;
+                        estado.nome_moeda = data.nome_moeda;
+
+                        // Exibir cotação
+                        cotacaoInfoDiv.innerHTML = `
+                            <h2>Cotação Atual</h2>
+                            <p class="cotacao-atual">
+                                O preço atual do <strong>${data.nome_moeda}</strong> em BRL é: 
+                                <span class="preco">${data.cotacao_formatada}</span>
+                            </p>`;
+
+                        // Exibir formulário de valor
+                        formValorDiv.innerHTML = `
+                            <h2>Quanto você quer investir?</h2>
+                            <form id="valorForm">
+                                <div class="input-group">
+                                    <label for="valor">Valor em Reais (BRL):</label>
+                                    <input type="number" name="valor" id="valor" placeholder="Ex: 1000.00" step="0.01" min="0.01" required>
+                                </div>
+                                <button type="submit" class="btn btn-success">Calcular Quantidade</button>
+                            </form>`;
+                        
+                        formMoedaDiv.classList.add('hidden');
+                        resultadoDiv.classList.remove('hidden');
+                        resultadoCalculoDiv.innerHTML = '';
+                        novaConsultaContainer.innerHTML = '';
+
+                        // Adicionar listener para o novo formulário
+                        document.getElementById('valorForm').addEventListener('submit', handleValorSubmit);
+                    } else {
+
+                        showError(data.erro || 'Erro desconhecido ao buscar cotação.');
+                    }
+                } catch (error) {
+
+                    showError('Erro de conexão. Verifique se o servidor PHP está rodando.');
+                }
+            });
+
+            // Lidar com o envio do formulário de valor
+            async function handleValorSubmit(e) {
+
+                e.preventDefault();
+                clearError();
+                const valorForm = e.target;
+                const formData = new FormData(valorForm);
+                const valor = formData.get('valor');
+
+                const payload = {
+
+                    acao: 'calcular',
+                    moeda: estado.moeda,
+                    cotacao: estado.cotacao,
+                    valor: valor
+                };
+
+                try {
+
+                    const response = await fetch(API_URL, {
+
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+
+                        // Exibir resultado do cálculo
+                        resultadoCalculoDiv.innerHTML = `
+                            <h2>Resultado do Cálculo</h2>
+                            <div class="calculo-detalhes">
+                                <p><strong>Valor a investir:</strong> ${data.valor_investir_formatado}</p>
+                                <p><strong>Cotação atual:</strong> ${estado.cotacao_formatada || new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(estado.cotacao)}</p>
+                                <p class="resultado-final">
+                                    Com ${data.valor_investir_formatado} você pode comprar 
+                                    <strong>${data.quantidade_compra_formatada} ${data.simbolo_moeda}</strong>
+                                </p>
+                            </div>`;
+                        
+                        // Ocultar formulário de valor e mostrar botão de nova consulta
+                        formValorDiv.innerHTML = '';
+                        novaConsultaContainer.innerHTML = `<button id="resetBtn" class="btn btn-primary">Nova Consulta</button>`;
+                        document.getElementById('resetBtn').addEventListener('click', resetApp);
+                    } else {
+
+                        showError(data.erro || 'Erro desconhecido ao calcular.');
+                    }
+
+                } catch (error) {
+
+                    showError('Erro de conexão ao calcular. Verifique o servidor.');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
